@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Student Finance Manager — Demo</title>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{--bg:#f6f8fb;--card:#fff;--accent:#2563eb;--muted:#6b7280;}
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);margin:0;padding:24px;color:#0f172a;}
+    .container{max-width:1100px;margin:0 auto;}
+    header{display:flex;align-items:center;gap:16px;margin-bottom:18px;}
+    h1{margin:0;font-size:20px;}
+    .grid{display:grid;gap:16px;}
+    .cols-3{grid-template-columns:2fr 1fr;}
+    .card{background:var(--card);padding:16px;border-radius:12px;box-shadow:0 6px 18px rgba(12,16,24,0.06);}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;}
+    input,select,textarea{width:100%;padding:8px;border:1px solid #e6edf3;border-radius:8px;font-size:14px;}
+    .row{display:flex;gap:10px;}
+    .btn{background:var(--accent);color:white;padding:8px 12px;border-radius:10px;border:none;cursor:pointer;}
+    .btn.ghost{background:transparent;border:1px solid #e6edf3;color:var(--accent);}
+    table{width:100%;border-collapse:collapse;font-size:13px;}
+    th,td{padding:8px;border-bottom:1px solid #f1f5f9;text-align:left;}
+    .small{font-size:12px;color:var(--muted);}
+    .alert-warn{background:#fff7ed;color:#92400e;padding:8px;border-radius:8px;margin-bottom:8px;}
+    .alert-crit{background:#fff1f2;color:#9f1239;padding:8px;border-radius:8px;margin-bottom:8px;}
+    .progress{height:12px;background:#eef2ff;border-radius:999px;overflow:hidden;}
+    .progress > i{display:block;height:100%;background:linear-gradient(90deg,#60a5fa,#a78bfa);}
+    .topline{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px;}
+    .stat{background:#fff;padding:10px;border-radius:10px;min-width:160px;text-align:center;}
+    .muted{color:var(--muted)}
+    .pill{display:inline-block;padding:4px 8px;border-radius:999px;background:#f1f5f9;color:#0f172a;font-size:12px}
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    .small-button{font-size:12px;padding:6px 8px}
+    footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
+    @media (max-width:880px){ .cols-3{grid-template-columns:1fr} }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><path d='M12 2v20'></path><path d='M5 8h14'></path></svg>" alt="logo">
+      <div>
+        <h1>Student Finance Manager — Demo</h1>
+        <div class="small muted">Auto-categorize expenses, forecast spending, set budgets & goals</div>
+      </div>
+    </header>
+
+    <div class="topline">
+      <div class="stat card">
+        <div class="small muted">This month spent</div>
+        <div id="thisMonthTotal" style="font-weight:700;font-size:18px">₹0</div>
+      </div>
+      <div class="stat card">
+        <div class="small muted">Remaining (monthly budgets)</div>
+        <div id="remainingTotal" style="font-weight:700;font-size:18px">₹0</div>
+      </div>
+      <div style="margin-left:auto" class="controls">
+        <button class="btn" id="exportCsv">Export CSV</button>
+        <button class="btn ghost" id="resetData">Reset Demo</button>
+      </div>
+    </div>
+
+    <div class="grid cols-3">
+      <!-- Left: Add expense + list + charts -->
+      <div>
+        <div class="card" style="margin-bottom:16px">
+          <h3 style="margin-top:0">Add Expense</h3>
+          <div style="display:grid;gap:8px">
+            <label>Date<input type="date" id="inpDate" /></label>
+            <label>Amount (₹)<input type="number" id="inpAmount" min="1" /></label>
+            <label>Description<input type="text" id="inpDesc" placeholder="e.g., Uber to college, Dominos order" /></label>
+            <label>Merchant<input type="text" id="inpMerchant" placeholder="e.g., Uber, Dominos" /></label>
+            <label>Category (optional)
+              <select id="inpCategory">
+                <option value="">Auto-detect</option>
+              </select>
+            </label>
+
+            <div style="display:flex;gap:8px">
+              <button class="btn" id="addExpenseBtn">Add Expense</button>
+              <button class="btn ghost" id="addRandomSample">Add Random Sample</button>
+            </div>
+            <div class="small muted">Tip: you can edit category after adding. Corrections are remembered for future auto-categorization.</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <h3 style="margin-top:0">Expenses</h3>
+          <div style="overflow:auto;max-height:320px">
+            <table id="expensesTable">
+              <thead>
+                <tr><th>Date</th><th>Desc</th><th>Merchant</th><th>Category</th><th>Amount</th><th></th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0">Charts</h3>
+          <div style="display:flex;gap:12px;flex-wrap:wrap">
+            <div style="width:300px;height:300px">
+              <canvas id="pieChart"></canvas>
+            </div>
+            <div style="flex:1;min-width:320px;height:300px">
+              <canvas id="lineChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right column -->
+      <div>
+        <div class="card" style="margin-bottom:12px">
+          <h3 style="margin-top:0">Budgets</h3>
+          <div id="budgetsArea"></div>
+          <div style="margin-top:8px" class="row">
+            <button class="btn small-button" id="saveBudgets">Save budgets</button>
+            <button class="btn ghost small-button" id="restoreDefaultBudgets">Defaults</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:12px">
+          <h3 style="margin-top:0">Alerts</h3>
+          <div id="alertsArea"><div class="small muted">No alerts yet.</div></div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0">Goals</h3>
+          <label>Title<input id="goalTitle" placeholder="e.g., Save for laptop" /></label>
+          <label>Target amount (₹)<input id="goalTarget" type="number" /></label>
+          <label>Due date<input id="goalDue" type="date" /></label>
+          <label>Saved so far (₹)<input id="goalSaved" type="number" /></label>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button class="btn" id="addGoalBtn">Add / Update Goal</button>
+            <button class="btn ghost" id="clearGoalsBtn">Clear Goals</button>
+          </div>
+          <div id="goalsList" style="margin-top:12px"></div>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      Demo — client-side only. Data stored in your browser (localStorage). Open this file in your browser to run.
+    </footer>
+  </div>
+
+<script>
+/* -------------------------
+   Student Finance Manager
+   Single-file client-side demo
+   ------------------------- */
+
+/* Categories list */
+const CATEGORIES = ['Food','Transport','Rent','Books','Entertainment','Utilities','Misc'];
+
+/* Default budgets */
+const DEFAULT_BUDGETS = { Food:4000, Transport:1500, Rent:6000, Books:800, Entertainment:1200, Utilities:1500, Misc:1000 };
+
+/* Simple rule-based keyword->category mapping.
+   Users' corrections are stored in localStorage to improve matching.
+*/
+const KEYWORD_MAP = {
+  food:['pizza','dominos','lunch','canteen','coffee','grocery','snacks','grocerymart','burger'],
+  transport:['uber','ola','bus','taxi','metro','cab','ride'],
+  rent:['rent','hostel','hostel maintenance'],
+  books:['book','textbook','stationery','library'],
+  entertainment:['netflix','movie','cinema','tickets','subscription'],
+  utilities:['electric','water','internet','bill']
+};
+
+/* localStorage keys */
+const LS = {
+  expenses: 'sfm_expenses_v1',
+  corrections: 'sfm_corrections_v1',
+  budgets: 'sfm_budgets_v1',
+  goals: 'sfm_goals_v1'
+};
+
+/* Utils */
+function $(id){return document.getElementById(id)}
+function readJSON(k, fallback){try{const v=localStorage.getItem(k);return v?JSON.parse(v):fallback}catch(e){return fallback}}
+function writeJSON(k,v){localStorage.setItem(k, JSON.stringify(v))}
+
+/* Initial state */
+let expenses = readJSON(LS.expenses, []);
+let corrections = readJSON(LS.corrections, {}); // exact-description -> category
+let budgets = readJSON(LS.budgets, DEFAULT_BUDGETS);
+let goals = readJSON(LS.goals, []);
+
+/* Populate category select */
+const catSelect = $('inpCategory');
+CATEGORIES.forEach(c=>{
+  const o = document.createElement('option'); o.value=c; o.textContent=c; catSelect.appendChild(o)
+})
+
+/* Add sample random entry (for demo) */
+$('addRandomSample').addEventListener('click', ()=>{
+  const samples = [
+    ['2025-08-28', 120, 'Dominos pizza order', 'Dominos'],
+    ['2025-08-25', 60, 'Uber to college', 'Uber'],
+    ['2025-08-03', 5000, 'Hostel rent', 'Hostel'],
+    ['2025-07-12', 250, 'Movie tickets multiplex', 'Cinema'],
+    ['2025-06-05', 900, 'Paid electricity bill', 'Electric Co'],
+    ['2025-09-02', 400, 'Bought calculus textbook', 'BookStore'],
+    ['2025-08-21', 450, 'Friend\'s birthday gift', 'Mall']
+  ];
+  const s = samples[Math.floor(Math.random()*samples.length)];
+  addExpenseRaw({date:s[0], amount:s[1], description:s[2], merchant:s[3]});
+})
+
+/* Add expense button handler */
+$('addExpenseBtn').addEventListener('click', ()=>{
+  const date = $('inpDate').value || (new Date()).toISOString().slice(0,10);
+  const amount = parseFloat($('inpAmount').value || 0);
+  const description = $('inpDesc').value.trim();
+  const merchant = $('inpMerchant').value.trim();
+  const chosenCat = $('inpCategory').value;
+
+  if(!amount || !description){ alert('Please provide at least amount and description.'); return; }
+  const e = { id: 'e'+Date.now(), date, amount, description, merchant, category: chosenCat || autoCategorize(description, merchant) };
+  addExpenseRaw(e);
+  // clear inputs
+  $('inpAmount').value=''; $('inpDesc').value=''; $('inpMerchant').value=''; $('inpCategory').value='';
+});
+
+/* Reset demo */
+$('resetData').addEventListener('click', ()=>{
+  if(!confirm('Reset all demo data? This clears your browser local storage for this demo.')) return;
+  localStorage.removeItem(LS.expenses); localStorage.removeItem(LS.corrections); localStorage.removeItem(LS.budgets); localStorage.removeItem(LS.goals);
+  expenses = []; corrections = {}; budgets = DEFAULT_BUDGETS; goals = [];
+  writeJSON(LS.budgets, budgets);
+  renderAll();
+});
+
+/* Export CSV */
+$('exportCsv').addEventListener('click', ()=> {
+  if(!expenses.length){ alert('No expenses to export.'); return; }
+  const header = ['date','description','merchant','category','amount'];
+  const rows = [header.join(',')].concat(expenses.map(e=> [e.date, '"'+e.description.replace(/"/g,'""')+'"', '"'+(e.merchant||'').replace(/"/g,'""')+'"', e.category, e.amount].join(',')));
+  const blob = new Blob([rows.join('\\n')], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'expenses.csv'; a.click(); URL.revokeObjectURL(url);
+});
+
+/* Budgets UI */
+function renderBudgetsUI(){
+  const area = $('budgetsArea');
+  area.innerHTML = '';
+  CATEGORIES.forEach(cat=>{
+    const wrapper = document.createElement('div');
+    wrapper.style.display='flex'; wrapper.style.alignItems='center'; wrapper.style.gap='8px'; wrapper.style.marginBottom='8px';
+    const label = document.createElement('div'); label.textContent=cat; label.style.minWidth='95px';
+    const input = document.createElement('input'); input.type='number'; input.value = budgets[cat] ?? 0; input.style.width='110px';
+    input.addEventListener('change', ()=> budgets[cat] = parseFloat(input.value || 0));
+    wrapper.appendChild(label); wrapper.appendChild(input);
+    area.appendChild(wrapper);
+  });
+}
+$('saveBudgets').addEventListener('click', ()=>{ writeJSON(LS.budgets, budgets); renderAll(); alert('Budgets saved.'); });
+$('restoreDefaultBudgets').addEventListener('click', ()=>{ budgets = {...DEFAULT_BUDGETS}; writeJSON(LS.budgets, budgets); renderBudgetsUI(); renderAll(); });
+
+/* Goals handlers */
+$('addGoalBtn').addEventListener('click', ()=>{
+  const title = $('goalTitle').value.trim(); const target = parseFloat($('goalTarget').value||0); const due = $('goalDue').value; const savedAmt = parseFloat($('goalSaved').value||0);
+  if(!title || !target){ alert('Provide title and target amount for the goal.'); return; }
+  // if a goal with same title exists, update
+  const idx = goals.findIndex(g=>g.title===title);
+  const g = { id: 'g'+Date.now(), title, target, due, saved: savedAmt };
+  if(idx>=0) goals[idx] = {...goals[idx], ...g}; else goals.push(g);
+  writeJSON(LS.goals, goals); renderGoals(); $('goalTitle').value=''; $('goalTarget').value=''; $('goalDue').value=''; $('goalSaved').value='';
+});
+$('clearGoalsBtn').addEventListener('click', ()=>{ if(confirm('Clear all goals?')){ goals=[]; writeJSON(LS.goals, goals); renderGoals(); }});
+
+function renderGoals(){
+  const area = $('goalsList'); area.innerHTML='';
+  if(!goals.length){ area.innerHTML='<div class="small muted">No goals yet.</div>'; return; }
+  goals.forEach(g=>{
+    const div = document.createElement('div'); div.style.marginBottom='8px';
+    const pct = Math.min(100, Math.round((g.saved/g.target)*100 || 0));
+    div.innerHTML = `<div style="display:flex;justify-content:space-between"><div style="font-weight:600">${g.title}</div><div class="small muted">${g.due || ''}</div></div>
+      <div class="small muted">₹${g.saved.toFixed(0)} / ₹${g.target.toFixed(0)}</div>
+      <div class="progress" style="margin-top:6px"><i style="width:${pct}%;"></i></div>`;
+    area.appendChild(div);
+  });
+}
+
+/* Add expense raw (internal) */
+function addExpenseRaw(exp){
+  expenses.unshift({...exp}); // newest first
+  writeJSON(LS.expenses, expenses);
+  renderAll();
+}
+
+/* Auto-categorize function (keywords + corrections) */
+function autoCategorize(description, merchant){
+  const desc = (description + ' ' + (merchant||'')).toLowerCase();
+  // check corrections exact match
+  const exact = corrections[description.trim().toLowerCase()];
+  if(exact) return exact;
+  // keyword scanning
+  for(const [catKey, words] of Object.entries(KEYWORD_MAP)){
+    for(const w of words){
+      if(desc.includes(w)) return categoryFromKey(catKey);
+    }
+  }
+  // fallback by some heuristics (amount-based)
+  // small amounts under 70 likely transport/food
+  return 'Misc';
+}
+function categoryFromKey(key){
+  const map = {food:'Food', transport:'Transport', rent:'Rent', books:'Books', entertainment:'Entertainment', utilities:'Utilities'};
+  return map[key] || 'Misc';
+}
+
+/* Render expenses table */
+function renderExpenses(){
+  const tbody = document.querySelector('#expensesTable tbody'); tbody.innerHTML='';
+  if(!expenses.length){ tbody.innerHTML = '<tr><td colspan="6" class="small muted">No expenses — add some to see charts & alerts.</td></tr>'; return; }
+  for(const e of expenses){
+    const tr = document.createElement('tr');
+    const tdDate = document.createElement('td'); tdDate.textContent = e.date;
+    const tdDesc = document.createElement('td'); tdDesc.textContent = e.description;
+    const tdMer = document.createElement('td'); tdMer.textContent = e.merchant || '';
+    const tdCat = document.createElement('td');
+    // category editable select
+    const sel = document.createElement('select'); CATEGORIES.forEach(c=>{ const o=document.createElement('option'); o.value=c; o.text=c; if(c===e.category) o.selected=true; sel.appendChild(o) });
+    sel.addEventListener('change', ()=>{
+      e.category = sel.value;
+      // store correction for this exact description so future auto-cats use it
+      corrections[e.description.trim().toLowerCase()] = e.category;
+      writeJSON(LS.corrections, corrections);
+      writeJSON(LS.expenses, expenses);
+      renderAll();
+    });
+    tdCat.appendChild(sel);
+
+    const tdAmt = document.createElement('td'); tdAmt.textContent = '₹'+(e.amount.toFixed?e.amount.toFixed(0):e.amount);
+    const tdAct = document.createElement('td');
+    const del = document.createElement('button'); del.className='btn ghost small-button'; del.textContent='Delete'; del.addEventListener('click', ()=>{
+      if(!confirm('Delete this expense?')) return;
+      expenses = expenses.filter(x=>x.id!==e.id); writeJSON(LS.expenses, expenses); renderAll();
+    });
+    tdAct.appendChild(del);
+
+    tr.appendChild(tdDate); tr.appendChild(tdDesc); tr.appendChild(tdMer); tr.appendChild(tdCat); tr.appendChild(tdAmt); tr.appendChild(tdAct);
+    tbody.appendChild(tr);
+  }
+}
+
+/* Aggregations and forecasts */
+/* Group monthly total per category (YYYY-MM-01) */
+function monthlyPivot(){
+  const pivot = {};
+  for(const e of expenses){
+    const key = e.date.slice(0,7)+'-01';
+    if(!pivot[key]) pivot[key] = {};
+    pivot[key][e.category] = (pivot[key][e.category]||0) + Number(e.amount);
+  }
+  // sort months ascending
+  const months = Object.keys(pivot).sort((a,b)=>a.localeCompare(b));
+  return { months, pivot };
+}
+
+/* Simple linear regression predict next N points for a series array */
+function linearForecast(series, horizon=3){
+  // series = [v0, v1, v2, ...] where index is t
+  const n = series.length;
+  if(n===0) return Array.from({length:horizon}, ()=>0);
+  if(n===1) return Array.from({length:horizon}, ()=>series[0]);
+  // compute best-fit line y = a + b t
+  let sumX=0,sumY=0,sumXY=0,sumXX=0;
+  for(let i=0;i<n;i++){ sumX += i; sumY += series[i]; sumXY += i*series[i]; sumXX += i*i; }
+  const b = (n*sumXY - sumX*sumY) / (n*sumXX - sumX*sumX + 1e-9);
+  const a = (sumY - b*sumX)/n;
+  const preds = [];
+  for(let k=0;k<horizon;k++){ const t = n + k; let y = a + b*t; preds.push(Math.max(0, Math.round(y))); }
+  return preds;
+}
+
+/* Build charts */
+let pieChart = null, lineChart = null;
+function renderCharts(){
+  const {months, pivot} = monthlyPivot();
+  // compute latest month totals by category
+  const lastMonth = months.length ? months[months.length-1] : null;
+  const catTotals = {};
+  for(const m of months){
+    for(const cat of Object.keys(pivot[m]||{})){
+      catTotals[cat] = (catTotals[cat]||0) + (pivot[m][cat]||0);
+    }
+  }
+  // Pie: latest month share
+  const pieLabels = CATEGORIES.slice();
+  const pieData = pieLabels.map(c => lastMonth ? (pivot[lastMonth][c]||0) : 0);
+
+  const pieCtx = document.getElementById('pieChart').getContext('2d');
+  if(pieChart) pieChart.destroy();
+  pieChart = new Chart(pieCtx, {
+    type:'doughnut',
+    data:{ labels: pieLabels, datasets:[{data:pieData}]},
+    options:{ plugins:{legend:{position:'bottom'}}}
+  });
+
+  // Line chart: historical monthly series per category + forecast next 3 months
+  const lineCtx = document.getElementById('lineChart').getContext('2d');
+  if(lineChart) lineChart.destroy();
+
+  // build datasets for top categories (by total)
+  const totals = {};
+  for(const m of months){
+    for(const c of CATEGORIES){ totals[c] = (totals[c]||0) + (pivot[m][c]||0); }
+  }
+  const topCats = CATEGORIES.slice().sort((a,b)=> (totals[b]||0)-(totals[a]||0)).slice(0,4);
+
+  const labels = months.slice(); // e.g., '2025-06-01'
+  const horizon = 3;
+  const futureLabels = [];
+  if(months.length){
+    const last = months[months.length-1];
+    const [y,mm,_] = last.split('-'); let year = parseInt(y), month = parseInt(mm);
+    for(let k=1;k<=horizon;k++){
+      month++;
+      if(month>12){ month=1; year++; }
+      const mmStr = month.toString().padStart(2,'0');
+      futureLabels.push(`${year}-${mmStr}-01`);
+    }
+  }
+  const fullLabels = labels.concat(futureLabels);
+
+  const datasets = topCats.map((cat, idx) => {
+    // historical series for this cat
+    const hist = labels.map(m => pivot[m] ? (pivot[m][cat]||0) : 0);
+    // forecast
+    const preds = linearForecast(hist, horizon);
+    const full = hist.concat(preds);
+    return {
+      label: cat,
+      data: full,
+      borderDash: [],
+      fill:false,
+      tension:0.25
+    }
+  });
+
+  lineChart = new Chart(lineCtx, {
+    type:'line',
+    data:{ labels: fullLabels, datasets },
+    options:{ interaction:{mode:'index',intersect:false}, plugins:{legend:{position:'bottom'}}}
+  });
+
+  /* Update top stats */
+  const thisMonthTotal = lastMonth ? Object.values(pivot[lastMonth]||{}).reduce((s,v)=>s+v,0) : 0;
+  $('thisMonthTotal').textContent = '₹' + Math.round(thisMonthTotal);
+
+  const remaining = Object.keys(budgets).reduce((sum,c)=> sum + ( (budgets[c]||0) - (lastMonth ? (pivot[lastMonth][c]||0):0) ), 0);
+  $('remainingTotal').textContent = '₹' + Math.round(remaining);
+}
+
+/* Alerts generation */
+function renderAlerts(){
+  const area = $('alertsArea'); area.innerHTML='';
+  const {months, pivot} = monthlyPivot();
+  const lastMonth = months.length ? months[months.length-1] : null;
+  const alerts = [];
+  if(!lastMonth){ area.innerHTML = '<div class="small muted">No data yet.</div>'; return; }
+  for(const c of CATEGORIES){
+    const spent = pivot[lastMonth][c]||0;
+    const b = budgets[c] || 0;
+    if(b>0 && spent >= b){ alerts.push({type:'critical', category:c, message:`Spent ₹${Math.round(spent)} which is >= budget ₹${b} (CRITICAL)`}) }
+    else if(b>0 && spent >= 0.75*b){ alerts.push({type:'warning', category:c, message:`Spent ₹${Math.round(spent)} which is >= 75% of budget ₹${b} (warning)`}) }
+  }
+  if(!alerts.length) area.innerHTML = '<div class="small muted">No alerts. All good!</div>';
+  else{
+    alerts.forEach(a=>{
+      const d = document.createElement('div'); d.style.marginBottom='8px';
+      d.className = a.type==='critical' ? 'alert-crit' : 'alert-warn';
+      d.innerHTML = `<strong>${a.category}</strong> — ${a.message}`;
+      area.appendChild(d);
+    })
+  }
+}
+
+/* Render budgets area UI (inputs were created earlier) */
+function renderAll(){
+  // rehydrate budgets & goals from storage in case of changes
+  budgets = readJSON(LS.budgets, DEFAULT_BUDGETS);
+  corrections = readJSON(LS.corrections, {});
+  goals = readJSON(LS.goals, []);
+  renderBudgetsUI();
+  renderExpenses();
+  renderCharts();
+  renderAlerts();
+  renderGoals();
+}
+
+/* on first load, if no data, seed some random expenses for demo */
+if(!expenses.length){
+  // seed a few entries for demo
+  const seed = [
+    {date:'2025-04-03', amount:120, description:'Dominos pizza order', merchant:'Dominos'},
+    {date:'2025-04-07', amount:60, description:'Uber ride to campus', merchant:'Uber'},
+    {date:'2025-04-08', amount:5000, description:'Hostel rent', merchant:'Hostel'},
+    {date:'2025-05-15', amount:900, description:'Paid electricity bill', merchant:'Electric Co'},
+    {date:'2025-06-10', amount:250, description:'Movie tickets multiplex', merchant:'Cinema'},
+    {date:'2025-07-02', amount:700, description:'Bought calculus textbook', merchant:'BookStore'},
+    {date:'2025-08-22', amount:450, description:'Friend\'s birthday gift', merchant:'Mall'}
+  ];
+  // auto-categorize and insert
+  for(const s of seed){ s.category = autoCategorize(s.description, s.merchant); s.id = 'e'+Math.random().toString(36).slice(2); expenses.push(s) }
+  writeJSON(LS.expenses, expenses);
+}
+
+/* Allow user corrections to persist - corrections object is created on category edits */
+/* Restore budgets defaults if none present in storage */
+if(!readJSON(LS.budgets, null)) writeJSON(LS.budgets, DEFAULT_BUDGETS);
+
+renderAll();
+</script>
+</body>
+</html>
